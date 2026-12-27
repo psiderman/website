@@ -114,7 +114,18 @@ export const extraCards: Partial<Record<FilterGroupId, ExtraCard[]>> = {
       })),
       lightbox: true,
       size: 'md',
-      title: 'olympus superzoom 80g + kodak ultramax 400',
+      title: 'istanbul + budapest on film',
+    },
+    {
+      captions: ['', '', '', '', '', '', '', '', '', '', '', '', '', ''],
+      carousel: true,
+      images: Array.from({ length: 13 }, (_, i) => ({
+        placeholder: getStorageUrl('webp', 'thumb', 'eu_26', `${i + 1}.webp`),
+        src: getStorageUrl('webp', 'eu_26', `${i + 1}.webp`),
+      })),
+      lightbox: true,
+      size: 'md',
+      title: 'eurotrip ’26',
     },
   ],
   work: [

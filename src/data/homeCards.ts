@@ -47,7 +47,7 @@ export const cards: Card[] = [
     id: 'work',
     size: 'lg',
     span: 'desktop:col-span-5 col-span-2',
-    title: 'work & career',
+    title: 'what have i worked on?',
   },
   {
     carousel: true,
@@ -85,7 +85,7 @@ export const cards: Card[] = [
     link: '/travel',
     size: 'md',
     span: 'desktop:col-span-4 col-span-2',
-    title: 'travel & photography',
+    title: 'where have i been to?',
   },
   {
     arrow: 'help',
@@ -94,7 +94,7 @@ export const cards: Card[] = [
     id: 'guestbook',
     size: 'md',
     span: 'desktop:col-span-4 col-span-2',
-    title: 'artwork by guests',
+    title: 'what have guests been drawing?',
   },
   {
     arrow: 'right',
