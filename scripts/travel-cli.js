@@ -180,19 +180,19 @@ if (selectedSteps.includes('audit_fix')) {
             choices: [
               ...(fsIso
                 ? [
-                    {
-                      name: `Use file system date (${fsIso})`,
-                      value: 'fs_date',
-                    },
-                  ]
+                  {
+                    name: `Use file system date (${fsIso})`,
+                    value: 'fs_date',
+                  },
+                ]
                 : []),
               ...(valid.length > 0
                 ? [
-                    {
-                      name: 'Copy Date from reference photo in this trip',
-                      value: 'copy_photo',
-                    },
-                  ]
+                  {
+                    name: 'Copy Date from reference photo in this trip',
+                    value: 'copy_photo',
+                  },
+                ]
                 : []),
               {
                 name: 'Pick any external photo from disk (drag & drop / enter path)',
@@ -246,11 +246,11 @@ if (selectedSteps.includes('audit_fix')) {
             choices: [
               ...(valid.length > 0
                 ? [
-                    {
-                      name: 'Copy GPS from reference photo in this trip',
-                      value: 'copy_gps',
-                    },
-                  ]
+                  {
+                    name: 'Copy GPS from reference photo in this trip',
+                    value: 'copy_gps',
+                  },
+                ]
                 : []),
               {
                 name: 'Pick any external photo / video from disk (drag & drop / enter path)',
@@ -386,14 +386,14 @@ if (selectedSteps.includes('structure')) {
   const tripsToProcess = structure?.isMultiTrip
     ? structure.trips
     : [
-        {
-          isStructured: structure?.isStructuredTrip,
-          publicImages: structure?.publicImages || [],
-          pvtImages: structure?.pvtImages || [],
-          tripDir: resolvedPath,
-          tripSlug: structure?.tripSlug || path.basename(resolvedPath),
-        },
-      ]
+      {
+        isStructured: structure?.isStructuredTrip,
+        publicImages: structure?.publicImages || [],
+        pvtImages: structure?.pvtImages || [],
+        tripDir: resolvedPath,
+        tripSlug: structure?.tripSlug || path.basename(resolvedPath),
+      },
+    ]
 
   let selectedTrips = tripsToProcess
 
@@ -775,6 +775,86 @@ if (selectedSteps.includes('storage_sync')) {
 
       if (confirmSync) {
         if (syncActions.includes('upload')) {
+          // Ensure every trip slug being uploaded exists in public.trips first
+          // so the storage trigger -> process-trip-image upsert doesn't hit an FK error.
+          const uploadSlugs = [
+            ...new Set(
+              diff.toUpload
+                .map((item) => {
+                  const normalized = item.relPath.replace(/^thumb\//, '')
+                  return normalized.split('/')[0]
+                })
+                .filter((slug) => TRIP_SLUG_REGEX.test(slug)),
+            ),
+          ]
+
+          if (uploadSlugs.length > 0) {
+            const { data: existingTrips, error: tripsError } = await supabase
+              .from('trips')
+              .select('slug')
+              .in('slug', uploadSlugs)
+
+            if (tripsError) {
+              throw new Error(`Failed to check existing trips: ${tripsError.message}`)
+            }
+
+            const existingSlugs = new Set((existingTrips || []).map((t) => t.slug))
+            const missingSlugs = uploadSlugs.filter((slug) => !existingSlugs.has(slug))
+
+            for (const slug of missingSlugs) {
+              const slugMatch = slug.match(/^(\d{2})_(\d{2})_(.+)$/)
+              const defaultDate = slugMatch
+                ? `20${slugMatch[1]}-${slugMatch[2]}-01`
+                : new Date().toISOString().slice(0, 10)
+              const defaultTitle = (slugMatch ? slugMatch[3] : slug)
+                .replace(/[-_]+/g, ' ')
+                .replace(/\b\w/g, (c) => c.toUpperCase())
+
+              console.log(`\n📝 Trip '${slug}' is missing from public.trips. Create it first:`)
+              const title = await input({
+                default: defaultTitle,
+                message: `Title for '${slug}':`,
+                validate: (val) => (val.trim().length > 0 ? true : 'Title is required'),
+              })
+              const date = await input({
+                default: defaultDate,
+                message: `Date for '${slug}' (YYYY-MM-DD):`,
+                validate: (val) =>
+                  /^\d{4}-\d{2}-\d{2}$/.test(val.trim()) ? true : 'Use YYYY-MM-DD format',
+              })
+              const subtitle = await input({
+                default: '',
+                message: `Subtitle for '${slug}' (optional, Enter to skip):`,
+              })
+              const clearance = await select({
+                choices: ['public', 'auth', 'known', 'friends', 'close', 'admin'].map((lvl) => ({
+                  name: lvl,
+                  value: lvl,
+                })),
+                default: 'public',
+                message: `Clearance for '${slug}':`,
+              })
+
+              const { error: insertTripError } = await supabase.from('trips').upsert(
+                {
+                  clearance,
+                  date: date.trim(),
+                  slug,
+                  subtitle: subtitle.trim() || null,
+                  title: title.trim(),
+                },
+                { ignoreDuplicates: true, onConflict: 'slug' },
+              )
+
+              if (insertTripError) {
+                throw new Error(
+                  `Failed to create trip '${slug}': ${insertTripError.message}. Aborting upload.`,
+                )
+              }
+              console.log(`  ✅ Created trip row: ${slug}`)
+            }
+          }
+
           console.log(`\nUploading ${diff.toUpload.length} file(s)...`)
           for (const item of diff.toUpload) {
             const fileData = fs.readFileSync(item.localPath)
